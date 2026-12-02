@@ -59,20 +59,29 @@ await mouse('mouseMoved', g.x, g.y, { buttons: 0, button: 'none' })
 await sleep(1000)
 
 const geo = await evalJs(`(()=>{
-  const p=document.querySelector('#agy-effort-panel'); const h=document.querySelector('[data-testid="model-selector-effort-header"]');
+  const p=document.querySelector('#agy-effort-panel'); const h=document.querySelector('[data-testid=model-selector-effort-header]');
+  const menu=h?h.closest('[role=menu]'):null;
   const s=document.querySelector('#agy-effort-panel .agy-effort-stage');
   if(!p||!s) return null;
-  const pr=p.getBoundingClientRect(), hr=h?h.getBoundingClientRect():pr, sr=s.getBoundingClientRect();
-  const x=Math.min(pr.left,hr.left)-12, y=Math.min(pr.top,hr.top)-10;
-  return {clip:{x:Math.round(x),y:Math.round(y),w:Math.round(Math.max(pr.right,hr.right)-x+12),h:Math.round(Math.max(pr.bottom,hr.bottom)-y+10)},
+  const pr=p.getBoundingClientRect(), sr=s.getBoundingClientRect();
+  const mr=menu?menu.getBoundingClientRect():pr;
+  const x=Math.max(0,Math.min(pr.left,mr.left)-10), y=Math.max(0,Math.min(pr.top,mr.top)-8);
+  const r2=Math.max(pr.right,mr.right), b2=Math.max(pr.bottom,mr.bottom);
+  return {clip:{x:Math.round(x),y:Math.round(y),w:Math.round(r2-x+10),h:Math.round(b2-y+8)},
     stage:{x:sr.x,y:sr.y,w:sr.width,h:sr.height},
     runner:(()=>{const r=document.querySelector('#agy-effort-panel .agy-effort-runner').getBoundingClientRect();return r.x+r.width/2})(),
     page:{w:innerWidth,h:innerHeight}}})()`)
 if (!geo) { console.error('滑轨没出现'); process.exit(1) }
 
 // 开始录
+let cutAt = Infinity
+const aliveLog = []
+let aliveTimer = null
 await send('Page.enable')
 await send('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 2400, maxHeight: 2400, everyNthFrame: 1 })
+aliveTimer = setInterval(async () => {
+  try { const ok = await evalJs('!!document.querySelector(\'#agy-effort-panel\')'); aliveLog.push({ t: Date.now(), ok }) } catch {}
+}, 60)
 await sleep(450)
 
 const y = geo.stage.y + geo.stage.h - 16
@@ -80,26 +89,32 @@ const x0 = geo.stage.x + 14
 const xw = geo.stage.w - 28
 let cur = geo.runner
 
-const dragTo = async (targetX, steps, stepMs) => {
-  await mouse('mouseMoved', cur, y, { buttons: 0, button: 'none' })
-  await mouse('mousePressed', cur, y)
+const sweep = async (fromX, toX, steps, stepMs) => {
   for (let i = 1; i <= steps; i++) {
-    await mouse('mouseMoved', cur + (targetX - cur) * i / steps, y)
+    await mouse('mouseMoved', fromX + (toX - fromX) * i / steps, y)
     await sleep(stepMs)
+    const alive = await evalJs('!!document.querySelector(\'#agy-effort-panel\')')
+    if (!alive) { cutAt = frames.length; console.log('子菜单提前关闭，截到第', cutAt, '帧'); return false }
   }
-  await mouse('mouseReleased', targetX, y)
-  cur = targetX
-  await sleep(180)
+  return true
 }
-await dragTo(x0, 6, 70)
-await sleep(200)
-await dragTo(x0 + xw, 7, 70)
-await sleep(500)
+// 一次按下、来回走完再松手：松手会切档并关菜单，所以录到松手那一刻就停，前后都不夹背景帧
+await mouse('mouseMoved', cur, y, { buttons: 0, button: 'none' })
+await mouse('mousePressed', cur, y)
+await sleep(80)
+const ok1 = await sweep(cur, x0, 5, 34)
+let ok2 = false
+if (ok1) { await sleep(70); ok2 = await sweep(x0, x0 + xw * 0.9, 6, 34) }
+// 一发现子菜单没了就立刻停录，绝不再多录一帧
 await send('Page.stopScreencast')
+if (aliveTimer) { clearInterval(aliveTimer); aliveTimer = null }
+await mouse('mouseReleased', x0 + xw * 0.9, y)
 
 // 均匀取样 ~30 帧
-const total = frames.length
-const want = 30
+const lastAlive = aliveLog.filter((x) => x.ok).reduce((m, x) => Math.max(m, x.t), 0)
+const usable = lastAlive ? frames.filter((f) => f.t <= lastAlive) : frames
+const total = Math.max(1, Math.min(usable.length, cutAt) - 1)
+const want = 24
 const idx = []
 for (let i = 0; i < want; i++) idx.push(Math.min(total - 1, Math.round(i * (total - 1) / (want - 1))))
 fs.rmSync(outDir, { recursive: true, force: true })
@@ -107,7 +122,7 @@ fs.mkdirSync(outDir, { recursive: true })
 let n = 0
 for (const i of idx) {
   const f = path.join(outDir, `frame_${String(n++).padStart(3, '0')}.jpg`)
-  fs.writeFileSync(f, Buffer.from(frames[i].data, 'base64'))
+  fs.writeFileSync(f, Buffer.from(usable[i].data, 'base64'))
 }
 fs.writeFileSync(path.join(outDir, 'meta.json'), JSON.stringify({ ...geo, frames: n, raw: total }, null, 2))
 console.log(`采样 ${n}/${total} 帧 → ${outDir}`)

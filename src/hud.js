@@ -126,6 +126,8 @@
   let idx = 0
   let dragPos = null
   let hiddenGroup = null
+  let ownerItem = null
+  let hoverTimer = null
   let anchorEl = null
   let panelSized = false
   // 防重建风暴：React 若反复移除我们的节点，别无限重建
@@ -202,6 +204,8 @@
     if (efforts.length < 2 || items.length !== efforts.length) return false
     labels = optionEls.reduce((m, e) => { m[e.dataset.effort] = e.textContent.trim(); return m }, {})
 
+    const lb = menu.getAttribute('aria-labelledby')
+    ownerItem = lb ? document.getElementById(lb) : null
     family = familyOf(cleanName(ownerLabel(menu)) || resolveModelBase(menu))
     const [c1, c2] = PALETTE[family] || PALETTE.deepseek
     injectStyle()
@@ -287,9 +291,32 @@
       const x = ev.clientX - r.left - TRACK_PAD
       return Math.max(0, Math.min(1, x / Math.max(1, r.width - TRACK_PAD * 2)))
     }
+    // 面板是 position:fixed 挂在 body 上的，鼠标在它上面等于「离开了菜单」，
+    // base-ui 的 hover 子菜单会在几百毫秒后自动收起。拖动期间定期给原菜单项补 hover 事件维持住。
+    const keepHover = () => {
+      if (!ownerItem || !ownerItem.isConnected) return
+      const r = ownerItem.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      const o = { bubbles: true, cancelable: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerType: 'mouse', isPrimary: true }
+      try {
+        ownerItem.dispatchEvent(new PointerEvent('pointerover', o))
+        ownerItem.dispatchEvent(new MouseEvent('mouseover', o))
+        ownerItem.dispatchEvent(new PointerEvent('pointermove', o))
+        ownerItem.dispatchEvent(new MouseEvent('mousemove', o))
+      } catch {}
+    }
+    const startKeepHover = () => {
+      if (hoverTimer) return
+      hoverTimer = setInterval(keepHover, 90)
+    }
+    const stopKeepHover = () => {
+      if (hoverTimer) { clearInterval(hoverTimer); hoverTimer = null }
+    }
+
     stage.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0 && ev.pointerType === 'mouse') return
       dragging = true
+      startKeepHover()
       try { stage.setPointerCapture?.(ev.pointerId) } catch {}
       dragPos = ratioFromEvent(ev)
       applyVisual(dragPos, true)
@@ -304,6 +331,7 @@
     const release = (ev) => {
       if (!dragging) return
       dragging = false
+      stopKeepHover()
       const target = Math.round((dragPos ?? posOf(idx)) * (efforts.length - 1))
       dragPos = null
       applyVisual(posOf(target), false)
@@ -319,6 +347,8 @@
 
   const teardown = () => {
     stats.teardowns++
+    if (hoverTimer) { clearInterval(hoverTimer); hoverTimer = null }
+    ownerItem = null
     if (hiddenGroup) { try { hiddenGroup.style.visibility = '' } catch {} hiddenGroup = null }
     anchorEl = null
     panelSized = false
