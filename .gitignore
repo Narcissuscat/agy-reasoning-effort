@@ -6,3 +6,6 @@ probe/*.log
 release/
 .DS_Store
 Thumbs.db
+docs/gif-gemini/
+docs/gif-claude/
+docs/gif-frames-gemini/

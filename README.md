@@ -6,7 +6,12 @@
 - 原生交互：那个子面板本来是一列单选项，现在换成一条**可拖动的滑轨**，角色站在滑块上随拖动加速奔跑
 - 拖动 → 松手吸附到最近档位 → 走 Antigravity 原本的"选中该项"动作（等价于你手点那一档）
 
-![效果](docs/preview.png)
+<p align="center">
+  <img src="docs/preview-gemini.gif" width="360" alt="悬停 Gemini 分组时的滑轨">
+  <img src="docs/preview-claude.gif" width="360" alt="悬停 Claude 分组时的滑轨">
+</p>
+
+左边是悬停 **Gemini** 分组（Gemini 娘 + 蓝色轨道），右边是悬停 **Claude** 分组（Claude 娘 + 橙色轨道）——角色和配色都跟着你正悬停的那个模型走。
 
 ## 出处与致谢
 
