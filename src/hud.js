@@ -127,6 +127,7 @@
   let dragPos = null
   let hiddenGroup = null
   let ownerItem = null
+  let popupEl = null
   let hoverTimer = null
   let anchorEl = null
   let panelSized = false
@@ -206,6 +207,7 @@
 
     const lb = menu.getAttribute('aria-labelledby')
     ownerItem = lb ? document.getElementById(lb) : null
+    popupEl = menu
     family = familyOf(cleanName(ownerLabel(menu)) || resolveModelBase(menu))
     const [c1, c2] = PALETTE[family] || PALETTE.deepseek
     injectStyle()
@@ -303,6 +305,15 @@
         ownerItem.dispatchEvent(new MouseEvent('mouseover', o))
         ownerItem.dispatchEvent(new PointerEvent('pointermove', o))
         ownerItem.dispatchEvent(new MouseEvent('mousemove', o))
+        // 关键：子菜单 popup 自己也要「感觉」鼠标还在它上面，否则它会走 hover-leave 收起
+        if (popupEl && popupEl.isConnected) {
+          const mr = popupEl.getBoundingClientRect()
+          const o2 = { bubbles: true, cancelable: true, clientX: mr.x + mr.width / 2, clientY: mr.y + mr.height / 2, pointerType: 'mouse', isPrimary: true }
+          popupEl.dispatchEvent(new PointerEvent('pointerover', o2))
+          popupEl.dispatchEvent(new PointerEvent('pointermove', o2))
+          popupEl.dispatchEvent(new MouseEvent('mouseover', o2))
+          popupEl.dispatchEvent(new MouseEvent('mousemove', o2))
+        }
       } catch {}
     }
     const startKeepHover = () => {
@@ -349,6 +360,7 @@
     stats.teardowns++
     if (hoverTimer) { clearInterval(hoverTimer); hoverTimer = null }
     ownerItem = null
+    popupEl = null
     if (hiddenGroup) { try { hiddenGroup.style.visibility = '' } catch {} hiddenGroup = null }
     anchorEl = null
     panelSized = false
