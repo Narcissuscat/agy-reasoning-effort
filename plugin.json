@@ -1,0 +1,14 @@
+{
+  "name": "agy-reasoning-effort",
+  "displayName": "Reasoning Effort Slider",
+  "version": "0.2.0",
+  "description": "把 DeepSeek Harness 的推理强度滑轨搬进 Antigravity 模型菜单：悬停某个模型组，原生 Thinking effort 列表变成一条可拖动的滑轨，Q 版角色沿轨道奔跑，档位越松越高。通过 sidecar 走 CDP 注入，不修改 resources/app，Antigravity 更新后无需重装。",
+  "logo": "assets/logo.svg",
+  "author": "deepseek-harness user",
+  "homepage": "",
+  "suggestedPrompts": [
+    "把模型菜单的思考强度改成滑轨",
+    "检查推理强度滑轨是否还在工作",
+    "把滑轨的角色换成别的模型家族形象"
+  ]
+}

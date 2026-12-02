@@ -1,0 +1,12 @@
+{
+  "name": "reasoning-effort",
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "on-failure",
+  "display_name": "Reasoning Effort Slider",
+  "description": "Drag the reasoning-effort slider in Antigravity's model menu: a runner character sits on the track and speeds up while you drag. Injects over CDP, does not touch resources/app.",
+  "has_web_ui": false,
+  "agent_permissions": {
+    "allows_user_interactions": false
+  }
+}

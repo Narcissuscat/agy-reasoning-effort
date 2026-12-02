@@ -1,0 +1,19 @@
+{
+  "name": "agy-reasoning-effort",
+  "version": "0.2.0",
+  "description": "Reasoning-effort slider for Antigravity's model menu (CDP sidecar plugin).",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "sidecar": "node sidecars/reasoning-effort/main.mjs",
+    "install:preload": "node src/install.mjs install",
+    "uninstall:preload": "node src/install.mjs uninstall",
+    "status:preload": "node src/install.mjs status",
+    "deploy": "node src/deploy-plugin.mjs"
+  }
+}
